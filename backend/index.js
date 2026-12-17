@@ -16,11 +16,17 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
   throw new Error("Supabase environment variables are missing.");
 }
 
-app.use(cors({ origin: "http://localhost:3000" }));
+// Allow local frontend and deployed frontend
+const allowedOrigins = [
+  "http://localhost:3000",
+  process.env.FRONTEND_URL
+].filter(Boolean);
+
+app.use(cors({ origin: allowedOrigins }));
 
 const io = new Server(server, {
   cors: {
-    origin: "http://localhost:3000",
+    origin: allowedOrigins,
     methods: ["GET", "POST"]
   }
 });
@@ -31,7 +37,7 @@ app.get("/", (req, res) => {
   res.send("MentorConnect Server is running!");
 });
 
-// Create Supabase client using the user's access token
+// Create Supabase client using user's access token
 function createUserClient(token) {
   return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     global: {
@@ -121,7 +127,7 @@ async function verifySession(token, requestedSessionId) {
   };
 }
 
-// SOCKET CONNECTION AUTHENTICATION
+// Socket connection authentication
 io.use(async (socket, next) => {
   try {
     const token = socket.handshake.auth?.token;
@@ -160,7 +166,7 @@ io.use(async (socket, next) => {
 io.on("connection", (socket) => {
   console.log("Authenticated connection:", socket.id);
 
-  // JOIN SESSION
+  // Join session
   socket.on("join-session", async ({ sessionId } = {}) => {
     try {
       if (socket.data.sessionId) {
@@ -171,7 +177,6 @@ io.on("connection", (socket) => {
       const token = socket.handshake.auth?.token;
       const verified = await verifySession(token, sessionId);
 
-      // Match authenticated socket identity with verified user
       if (verified.userId !== socket.data.authUserId) {
         throw new Error("Socket identity verification failed.");
       }
@@ -249,7 +254,7 @@ io.on("connection", (socket) => {
     }
   });
 
-  // Check whether socket belongs to an authorized session room
+  // Verify socket belongs to an authorized room
   function getAuthorizedRoom() {
     const roomId = socket.data.roomId;
 
@@ -260,7 +265,7 @@ io.on("connection", (socket) => {
     return roomId;
   }
 
-  // SHARED CODE EDITING
+  // Shared code editing
   socket.on("code-change", ({ code } = {}) => {
     const roomId = getAuthorizedRoom();
 
@@ -268,11 +273,10 @@ io.on("connection", (socket) => {
     if (code.length > 100000) return;
 
     sessionCodes[roomId] = code;
-
     socket.to(roomId).emit("receive-code", code);
   });
 
-  // REAL-TIME CHAT
+  // Real-time chat
   socket.on("chat-message", ({ message } = {}) => {
     const roomId = getAuthorizedRoom();
 
@@ -293,7 +297,7 @@ io.on("connection", (socket) => {
     io.to(roomId).emit("receive-chat-message", chatData);
   });
 
-  // WEBRTC OFFER
+  // WebRTC offer
   socket.on("webrtc-offer", ({ offer } = {}) => {
     const roomId = getAuthorizedRoom();
 
@@ -305,7 +309,7 @@ io.on("connection", (socket) => {
     });
   });
 
-  // WEBRTC ANSWER
+  // WebRTC answer
   socket.on("webrtc-answer", ({ answer } = {}) => {
     const roomId = getAuthorizedRoom();
 
@@ -317,7 +321,7 @@ io.on("connection", (socket) => {
     });
   });
 
-  // ICE CANDIDATES
+  // ICE candidates
   socket.on("webrtc-ice-candidate", ({ candidate } = {}) => {
     const roomId = getAuthorizedRoom();
 
@@ -329,7 +333,7 @@ io.on("connection", (socket) => {
     });
   });
 
-  // USER DISCONNECTED
+  // User disconnected
   socket.on("disconnect", () => {
     const roomId = socket.data.roomId;
 
@@ -345,10 +349,10 @@ io.on("connection", (socket) => {
   });
 });
 
-const PORT = 4000;
+// IMPORTANT: Render provides PORT automatically.
+// Locally, backend will use port 4000.
+const PORT = process.env.PORT || 4000;
 
-server.listen(PORT, () => {
-  console.log(
-    `MentorConnect server running at http://localhost:${PORT}`
-  );
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`MentorConnect server running on port ${PORT}`);
 });
