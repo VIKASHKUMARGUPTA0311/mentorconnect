@@ -64,7 +64,6 @@ export default function ManageSessionsPage() {
           return;
         }
 
-        // Fetch accepted student requests
         const { data: requests, error: requestError } =
           await supabase
             .from("mentor_requests")
@@ -75,7 +74,7 @@ export default function ManageSessionsPage() {
         if (requestError) throw requestError;
 
         const studentIds = [
-          ...new Set((requests || []).map((r) => r.student_id))
+          ...new Set((requests || []).map((r) => r.student_id)),
         ];
 
         let studentList: Student[] = [];
@@ -91,14 +90,13 @@ export default function ManageSessionsPage() {
 
           studentList = (profiles || []).map((student) => ({
             id: student.id,
-            studentName: student.full_name,
-            studentEmail: student.email,
+            studentName: student.full_name || "Student",
+            studentEmail: student.email || "",
           }));
         }
 
         setStudents(studentList);
 
-        // Fetch mentor's scheduled sessions
         const { data: sessionData, error: sessionError } =
           await supabase
             .from("sessions")
@@ -125,7 +123,6 @@ export default function ManageSessionsPage() {
         );
 
         setSessions(formattedSessions);
-
       } catch (err) {
         setError(
           err instanceof Error ? err.message : "Unable to load sessions."
@@ -143,11 +140,13 @@ export default function ManageSessionsPage() {
   ) {
     e.preventDefault();
 
+    // Form reference ko await se pehle save kar rahe hain
+    const formElement = e.currentTarget;
+    const form = new FormData(formElement);
+
     setError("");
     setMessage("");
     setSaving(true);
-
-    const form = new FormData(e.currentTarget);
 
     const studentId = String(form.get("studentId") || "");
     const topic = String(form.get("topic") || "").trim();
@@ -209,10 +208,10 @@ export default function ManageSessionsPage() {
         ...previous,
       ]);
 
-      e.currentTarget.reset();
+      // Fixed: saved form reference reset
+      formElement.reset();
 
       setMessage("Session scheduled successfully!");
-
     } catch (err) {
       setError(
         err instanceof Error
@@ -269,7 +268,6 @@ export default function ManageSessionsPage() {
           </div>
         )}
 
-        {/* Schedule Session Form */}
         <div className="bg-slate-900 p-6 rounded-2xl border border-slate-700">
 
           <h2 className="text-xl font-bold mb-5">
@@ -281,7 +279,10 @@ export default function ManageSessionsPage() {
               No accepted students available. Accept a student request first.
             </p>
           ) : (
-            <form onSubmit={handleSchedule} className="space-y-4">
+            <form
+              onSubmit={handleSchedule}
+              className="space-y-4"
+            >
 
               <div>
                 <label className="block mb-2">
@@ -372,7 +373,6 @@ export default function ManageSessionsPage() {
           )}
         </div>
 
-        {/* Scheduled Sessions */}
         <div className="mt-10">
 
           <h2 className="text-2xl font-bold mb-5">
